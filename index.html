@@ -751,7 +751,7 @@
         </div>
     </div>
 
-        <!-- ==================== MODAL: INCOMING QR ORDER POPUP ==================== -->
+    <!-- ==================== MODAL: INCOMING QR ORDER POPUP ==================== -->
     <div id="qr-order-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border-2 border-gold-500">
             <div class="bg-forest-900 text-white px-5 py-4 flex items-center justify-between">
@@ -978,7 +978,6 @@
             const registry = getUsersRegistry();
             let savedUser = registry[mobile];
 
-            // If not registered locally on this device, check cloud vault ONLY if DEFAULT_CLOUD_SYNC_URL is configured
             if (!savedUser && DEFAULT_CLOUD_SYNC_URL && navigator.onLine) {
                 try {
                     const base = DEFAULT_CLOUD_SYNC_URL.trim().replace(/\/+$/, '');
@@ -993,18 +992,14 @@
                             localStorage.setItem(getAccountStorageKey(mobile), JSON.stringify(remote));
                         }
                     }
-                } catch {
-                    // Ignore network error and fall through to strict unregistered check
-                }
+                } catch {}
             }
 
-            // Strict Gate 1: Must be registered first
             if (!savedUser) {
                 showAuthError('Mobile number not registered. Please tap "Register First" to create an account.');
                 return;
             }
 
-            // Strict Gate 2: Password hash must match this exact 10-digit mobile number
             if (savedUser.passHash !== passHash) {
                 showAuthError('Incorrect password');
                 return;
@@ -1096,6 +1091,14 @@
                     body: JSON.stringify(state)
                 });
                 if (badge) badge.textContent = 'Cloud Synced';
+                const pubBase = (state.settings.syncUrl || '').trim().replace(/\/+$/, '');
+                if (pubBase) {
+                    fetch(`${pubBase}/public_menu.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(state.menu || [])
+                    }).catch(() => {});
+                }
             } catch {
                 if (badge) badge.textContent = 'Offline';
             }
@@ -1839,6 +1842,117 @@
                 }
             }
         });
+
+        // ==================== LIVE QR ORDER LISTENER & POPUP ====================
+        let currentIncomingOrder = null;
+
+        function mapQrTableToPosId(qrTable) {
+            const raw = String(qrTable || '').trim().toLowerCase();
+            if (/^t(\d+)$/.test(raw)) return 'table-' + raw.slice(1);
+            if (raw.startsWith('cabin-')) return raw;
+            const match = state.tables.find(t => t.id === raw || t.name.toLowerCase() === raw);
+            return match ? match.id : 'table-1';
+        }
+
+        function playOrderChime() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.45);
+            } catch {}
+        }
+
+        async function checkIncomingQrOrders() {
+            const base = (state.settings.syncUrl || '').trim().replace(/\/+$/, '');
+            if (!base || !currentUser || !navigator.onLine || currentIncomingOrder) return;
+            try {
+                const res = await fetch(`${base}/incoming_orders.json`);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data || typeof data !== 'object') return;
+                const pendingEntry = Object.entries(data).find(([, ord]) => ord && ord.status === 'pending');
+                if (pendingEntry) {
+                    const [orderKey, order] = pendingEntry;
+                    currentIncomingOrder = { orderKey, ...order };
+                    showIncomingOrderPopup(currentIncomingOrder);
+                }
+            } catch {}
+        }
+
+        function showIncomingOrderPopup(ord) {
+            playOrderChime();
+            document.getElementById('qr-pop-table').textContent = `${ord.table}`;
+            document.getElementById('qr-pop-total').textContent = formatINR(ord.total || 0);
+            document.getElementById('qr-pop-guest').textContent = ord.customerName || 'Guest';
+            document.getElementById('qr-pop-time').textContent = ord.createdAt
+                ? new Date(ord.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+                : '';
+            const notesEl = document.getElementById('qr-pop-notes');
+            if (ord.notes) {
+                notesEl.textContent = `Note: ${ord.notes}`;
+                notesEl.classList.remove('hidden');
+            } else {
+                notesEl.classList.add('hidden');
+            }
+            document.getElementById('qr-pop-items').innerHTML = (ord.items || []).map(i => `
+                <div class="py-1.5 flex justify-between">
+                    <span class="font-semibold text-slate-800">${i.name} × ${i.qty}</span>
+                    <span class="font-bold text-forest-800">${formatINR(i.price * i.qty)}</span>
+                </div>
+            `).join('');
+            document.getElementById('qr-order-modal').classList.remove('hidden');
+        }
+
+        async function updateIncomingOrderStatus(orderKey, status) {
+            const base = (state.settings.syncUrl || '').trim().replace(/\/+$/, '');
+            if (!base) return;
+            await fetch(`${base}/incoming_orders/${orderKey}.json`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            }).catch(() => {});
+        }
+
+        async function acceptIncomingOrder() {
+            if (!currentIncomingOrder) return;
+            const ord = currentIncomingOrder;
+            const posTableId = mapQrTableToPosId(ord.table);
+            const active = ensureActiveOrder(posTableId);
+            if (ord.customerName && ord.customerName !== 'Guest') active.customerName = ord.customerName;
+
+            (ord.items || []).forEach(inItem => {
+                const existing = active.items.find(i => i.id === inItem.id || i.name === inItem.name);
+                if (existing) existing.qty += inItem.qty;
+                else active.items.push({ id: inItem.id, name: inItem.name, price: inItem.price, qty: inItem.qty });
+            });
+
+            saveState();
+            await updateIncomingOrderStatus(ord.orderKey, 'accepted');
+            document.getElementById('qr-order-modal').classList.add('hidden');
+            currentIncomingOrder = null;
+            showToast(`Added QR order to ${ord.table}!`);
+            renderDashboard();
+            if (currentPosTableId === posTableId) renderCart();
+        }
+
+        async function dismissIncomingOrder() {
+            if (!currentIncomingOrder) return;
+            await updateIncomingOrderStatus(currentIncomingOrder.orderKey, 'dismissed');
+            document.getElementById('qr-order-modal').classList.add('hidden');
+            currentIncomingOrder = null;
+            showToast('QR order dismissed', 'warning');
+        }
+
+        setInterval(checkIncomingQrOrders, 5000);
     </script>
 </body>
 </html>
