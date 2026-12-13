@@ -828,7 +828,7 @@
             syncUrl: DEFAULT_CLOUD_SYNC_URL
         };
 
-        let currentUser = null; // { mobile, passHash }
+        let currentUser = null;
         let state = {
             tables: DEFAULT_TABLES,
             menu: DEFAULT_MENU,
@@ -1042,6 +1042,8 @@
                     state = {
                         ...state,
                         ...parsed,
+                        activeOrders: parsed.activeOrders || {},
+                        completedBills: Array.isArray(parsed.completedBills) ? parsed.completedBills : [],
                         settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }
                     };
                 } else {
@@ -1116,6 +1118,8 @@
                     state = {
                         ...state,
                         ...remote,
+                        activeOrders: remote.activeOrders || {},
+                        completedBills: Array.isArray(remote.completedBills) ? remote.completedBills : [],
                         settings: { ...DEFAULT_SETTINGS, ...(remote.settings || {}) }
                     };
                     localStorage.setItem(getAccountStorageKey(currentUser.mobile), JSON.stringify(state));
@@ -1198,7 +1202,7 @@
         }
 
         function startNewOrder() {
-            const freeTable = state.tables.find(t => !state.activeOrders[t.id] || state.activeOrders[t.id].items.length === 0);
+            const freeTable = state.tables.find(t => !state.activeOrders[t.id] || !state.activeOrders[t.id].items?.length);
             currentPosTableId = freeTable ? freeTable.id : state.tables[0].id;
             switchTab('pos');
         }
@@ -1215,7 +1219,7 @@
             document.getElementById('dash-email-input').value = state.settings.email || '';
 
             const todayStr = new Date().toDateString();
-            const todaysBills = state.completedBills.filter(b => new Date(b.timestamp).toDateString() === todayStr);
+            const todaysBills = (state.completedBills || []).filter(b => new Date(b.timestamp).toDateString() === todayStr);
 
             let rev = 0, upi = 0, cash = 0, card = 0;
             todaysBills.forEach(b => {
@@ -1232,7 +1236,7 @@
             document.getElementById('kpi-cash').textContent = formatINR(cash);
             document.getElementById('kpi-card').textContent = formatINR(card);
 
-            const activeIds = Object.keys(state.activeOrders).filter(id => state.activeOrders[id]?.items?.length > 0);
+            const activeIds = Object.keys(state.activeOrders || {}).filter(id => state.activeOrders[id]?.items?.length > 0);
             let runningSum = 0;
             activeIds.forEach(id => {
                 const sub = state.activeOrders[id].items.reduce((acc, it) => acc + it.price * it.qty, 0);
@@ -1262,7 +1266,7 @@
                 }).join('');
 
             const recentContainer = document.getElementById('dash-recent-bills');
-            const recent = [...state.completedBills].reverse().slice(0, 5);
+            const recent = [...(state.completedBills || [])].reverse().slice(0, 5);
             recentContainer.innerHTML = recent.length === 0
                 ? `<p class="text-sm text-slate-400 text-center py-6">No settled bills yet.</p>`
                 : recent.map(b => `
@@ -1279,8 +1283,8 @@
         // ==================== 2. TABLES ====================
         function renderTables() {
             const renderCard = (t) => {
-                const ord = state.activeOrders[t.id];
-                const isOccupied = ord && ord.items && ord.items.length > 0;
+                const ord = state.activeOrders?.[t.id];
+                const isOccupied = ord && Array.isArray(ord.items) && ord.items.length > 0;
                 const sub = isOccupied ? ord.items.reduce((s, i) => s + i.price * i.qty, 0) : 0;
                 const count = isOccupied ? ord.items.reduce((s, i) => s + i.qty, 0) : 0;
                 return `
@@ -1312,8 +1316,12 @@
 
         // ==================== 3. POS BILLING ====================
         function ensureActiveOrder(tableId) {
+            if (!state.activeOrders) state.activeOrders = {};
             if (!state.activeOrders[tableId]) {
                 state.activeOrders[tableId] = { items: [], discountPct: 0, customerName: '', customerPhone: '' };
+            }
+            if (!Array.isArray(state.activeOrders[tableId].items)) {
+                state.activeOrders[tableId].items = [];
             }
             return state.activeOrders[tableId];
         }
@@ -1321,7 +1329,7 @@
         function renderPosView() {
             const select = document.getElementById('pos-table-select');
             select.innerHTML = state.tables.map(t => {
-                const hasItems = state.activeOrders[t.id]?.items?.length > 0;
+                const hasItems = state.activeOrders?.[t.id]?.items?.length > 0;
                 return `<option value="${t.id}" ${t.id === currentPosTableId ? 'selected' : ''}>${t.name}${hasItems ? ' (Active)' : ''}</option>`;
             }).join('');
 
@@ -1410,7 +1418,7 @@
         }
 
         function clearCurrentCart() {
-            delete state.activeOrders[currentPosTableId];
+            if (state.activeOrders) delete state.activeOrders[currentPosTableId];
             saveState();
             renderCart();
             showToast('Order cleared');
@@ -1464,16 +1472,16 @@
         }
 
         function saveKotToast() {
-            const order = state.activeOrders[currentPosTableId];
-            if (!order || order.items.length === 0) return showToast('Add items first', 'warning');
+            const order = state.activeOrders?.[currentPosTableId];
+            if (!order || !order.items?.length) return showToast('Add items first', 'warning');
             saveState();
             showToast('KOT saved & synced!');
         }
 
         // ==================== 4. PAYMENT & RECEIPT ====================
         function openPaymentModal() {
-            const order = state.activeOrders[currentPosTableId];
-            if (!order || order.items.length === 0) return showToast('Add items first', 'warning');
+            const order = state.activeOrders?.[currentPosTableId];
+            if (!order || !order.items?.length) return showToast('Add items first', 'warning');
             recalculateCart();
             const tbl = state.tables.find(t => t.id === currentPosTableId);
             document.getElementById('pay-modal-table').textContent = tbl ? tbl.name : 'Order';
@@ -1520,8 +1528,8 @@
         }
 
         function completePayment(mode) {
-            const order = state.activeOrders[currentPosTableId];
-            if (!order || order.items.length === 0) return;
+            const order = state.activeOrders?.[currentPosTableId];
+            if (!order || !order.items?.length) return;
 
             const subtotal = order.items.reduce((sum, item) => sum + (item.price * item.qty), 0);
             const discountAmt = subtotal * ((order.discountPct || 0) / 100);
@@ -1538,6 +1546,7 @@
             const tbl = state.tables.find(t => t.id === currentPosTableId);
             const invoiceNo = `INV-${state.invoiceCounter++}`;
 
+            if (!Array.isArray(state.completedBills)) state.completedBills = [];
             state.completedBills.push({
                 invoiceNo,
                 timestamp: new Date().toISOString(),
@@ -1559,7 +1568,7 @@
         }
 
         function viewReceipt(invoiceNo) {
-            const bill = state.completedBills.find(b => b.invoiceNo === invoiceNo);
+            const bill = (state.completedBills || []).find(b => b.invoiceNo === invoiceNo);
             if (!bill) return;
             document.getElementById('rec-rest-name').textContent = state.settings.name;
             document.getElementById('rec-rest-address').textContent = state.settings.address;
@@ -1644,7 +1653,7 @@
 
         function getFilteredSummaryBills() {
             const now = new Date();
-            return state.completedBills.filter(b => {
+            return (state.completedBills || []).filter(b => {
                 const d = new Date(b.timestamp);
                 if (currentSummaryPeriod === 'day') {
                     return d.toDateString() === now.toDateString();
@@ -1925,30 +1934,37 @@
         async function acceptIncomingOrder() {
             if (!currentIncomingOrder) return;
             const ord = currentIncomingOrder;
-            const posTableId = mapQrTableToPosId(ord.table);
-            const active = ensureActiveOrder(posTableId);
-            if (ord.customerName && ord.customerName !== 'Guest') active.customerName = ord.customerName;
-
-            (ord.items || []).forEach(inItem => {
-                const existing = active.items.find(i => i.id === inItem.id || i.name === inItem.name);
-                if (existing) existing.qty += inItem.qty;
-                else active.items.push({ id: inItem.id, name: inItem.name, price: inItem.price, qty: inItem.qty });
-            });
-
-            saveState();
-            await updateIncomingOrderStatus(ord.orderKey, 'accepted');
-            document.getElementById('qr-order-modal').classList.add('hidden');
             currentIncomingOrder = null;
-            showToast(`Added QR order to ${ord.table}!`);
-            renderDashboard();
-            if (currentPosTableId === posTableId) renderCart();
+            document.getElementById('qr-order-modal').classList.add('hidden');
+
+            try {
+                const posTableId = mapQrTableToPosId(ord.table);
+                const active = ensureActiveOrder(posTableId);
+                if (ord.customerName && ord.customerName !== 'Guest') active.customerName = ord.customerName;
+
+                (ord.items || []).forEach(inItem => {
+                    const existing = active.items.find(i => i.id === inItem.id || i.name === inItem.name);
+                    if (existing) existing.qty += inItem.qty;
+                    else active.items.push({ id: inItem.id, name: inItem.name, price: inItem.price, qty: inItem.qty });
+                });
+
+                saveState();
+                await updateIncomingOrderStatus(ord.orderKey, 'accepted');
+                showToast(`Added QR order to ${ord.table}!`);
+                renderDashboard();
+                if (currentPosTableId === posTableId) renderCart();
+            } catch (err) {
+                console.error(err);
+                showToast('Error adding order', 'warning');
+            }
         }
 
         async function dismissIncomingOrder() {
             if (!currentIncomingOrder) return;
-            await updateIncomingOrderStatus(currentIncomingOrder.orderKey, 'dismissed');
-            document.getElementById('qr-order-modal').classList.add('hidden');
+            const ord = currentIncomingOrder;
             currentIncomingOrder = null;
+            document.getElementById('qr-order-modal').classList.add('hidden');
+            await updateIncomingOrderStatus(ord.orderKey, 'dismissed');
             showToast('QR order dismissed', 'warning');
         }
 
