@@ -751,6 +751,38 @@
         </div>
     </div>
 
+        <!-- ==================== MODAL: INCOMING QR ORDER POPUP ==================== -->
+    <div id="qr-order-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border-2 border-gold-500">
+            <div class="bg-forest-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-amber-400 animate-ping"></span>
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider text-gold-400 font-bold">New QR Table Order</span>
+                        <h3 id="qr-pop-table" class="font-bold text-base">Table 1</h3>
+                    </div>
+                </div>
+                <span id="qr-pop-total" class="px-2.5 py-1 rounded-lg bg-gold-500 text-forest-900 font-extrabold text-sm">₹0</span>
+            </div>
+            <div class="p-5 space-y-3">
+                <div class="text-xs text-slate-600 flex justify-between">
+                    <span>Guest: <strong id="qr-pop-guest" class="text-slate-900">Guest</strong></span>
+                    <span id="qr-pop-time" class="text-slate-400"></span>
+                </div>
+                <div id="qr-pop-notes" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium"></div>
+                <div id="qr-pop-items" class="max-h-48 overflow-y-auto divide-y divide-slate-100 border-y border-slate-100 py-1 text-xs"></div>
+                <div class="grid grid-cols-2 gap-2.5 pt-2">
+                    <button onclick="dismissIncomingOrder()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-600 font-bold text-xs transition">
+                        Dismiss
+                    </button>
+                    <button onclick="acceptIncomingOrder()" class="py-2.5 px-3 rounded-xl bg-forest-700 hover:bg-forest-800 text-white font-bold text-xs shadow-sm transition">
+                        Accept & Add to Table
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
     <script>
         const USERS_REGISTRY_KEY = 'virasat_pro_users_v2';
