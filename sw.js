@@ -1,4 +1,4 @@
-const CACHE_NAME = 'virasat-pos-pro-v6';
+const CACHE_NAME = 'virasat-pos-pro-v7';
 const ASSETS = [
   './',
   './index.html',
