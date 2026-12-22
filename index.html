@@ -183,8 +183,12 @@
                     </button>
                 </nav>
 
-                <!-- Sync & Logout Actions -->
+                <!-- Role Lock, Sync & Logout Actions -->
                 <div class="flex items-center gap-2">
+                    <button onclick="toggleRoleMode()" id="role-badge-btn" title="Switch Owner / Staff Mode" class="px-2.5 py-1.5 rounded-xl bg-gold-500/20 border border-gold-400/50 text-gold-300 hover:bg-gold-500/30 text-xs font-bold transition flex items-center gap-1">
+                        <i id="role-badge-icon" class="ph ph-shield-check text-sm"></i>
+                        <span id="role-badge-text">Owner</span>
+                    </button>
                     <button onclick="manualSyncNow()" title="Sync Across Devices" class="p-2 rounded-xl bg-forest-700 hover:bg-forest-600 text-gold-400 text-base transition">
                         <i class="ph ph-arrows-clockwise"></i>
                     </button>
@@ -377,7 +381,7 @@
                                 </div>
                                 <div class="flex items-center justify-between text-slate-600">
                                     <span class="flex items-center gap-1">Discount (%)
-                                        <input type="number" id="cart-discount-pct" min="0" max="100" value="0" oninput="recalculateCart()" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-center font-semibold text-slate-800">
+                                        <input type="number" id="cart-discount-pct" min="0" max="100" value="0" oninput="handleDiscountInput(this)" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-center font-semibold text-slate-800">
                                     </span>
                                     <span id="cart-discount-amt" class="text-emerald-600 font-semibold">-₹0.00</span>
                                 </div>
@@ -409,7 +413,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                         <h2 class="text-xl font-bold text-slate-900">Menu & Stock Management</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Add new dishes, update prices, or toggle stock.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Use the instant switch to hide sold-out dishes from <code class="font-mono text-forest-700">virasat-table</code> in real time.</p>
                     </div>
                     <button onclick="openAddDishModal()" class="px-4 py-2.5 rounded-xl bg-forest-700 hover:bg-forest-800 text-white font-semibold text-sm shadow-sm transition flex items-center gap-2 self-start">
                         <i class="ph ph-plus-circle text-lg text-gold-400"></i> Add New Dish
@@ -425,7 +429,7 @@
                                     <th class="py-3.5 px-4">Category</th>
                                     <th class="py-3.5 px-4">Type</th>
                                     <th class="py-3.5 px-4">Price</th>
-                                    <th class="py-3.5 px-4">Stock</th>
+                                    <th class="py-3.5 px-4">Availability (Live Sync)</th>
                                     <th class="py-3.5 px-4 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -518,8 +522,8 @@
             <!-- ==================== 6. SETTINGS & MULTI-DEVICE SYNC VIEW ==================== -->
             <section id="view-settings" class="view-section hidden max-w-2xl mx-auto space-y-6">
                 <div>
-                    <h2 class="text-xl font-bold text-slate-900">Restaurant, Email & Cloud Sync Settings</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Configure your store details, dedicated email account, and cross-device sync.</p>
+                    <h2 class="text-xl font-bold text-slate-900">Restaurant, PIN Lock, Email & Sync Settings</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Configure your store details, Owner 4-digit PIN, voice alerts, and cross-device sync.</p>
                 </div>
 
                 <form onsubmit="saveSettings(event)" class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
@@ -558,14 +562,27 @@
                         </div>
                     </div>
 
+                    <!-- Owner PIN & Alerts -->
+                    <div class="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Owner 4-Digit Security PIN</label>
+                            <input type="password" id="set-owner-pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="Default: 1234" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold tracking-widest focus:outline-none focus:border-forest-700">
+                            <p class="text-[10px] text-slate-400 mt-1">Required to unlock discounts, clears, reports & settings in Staff mode.</p>
+                        </div>
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-forest-50 border border-forest-100">
+                            <div>
+                                <p class="text-xs font-bold text-forest-900">QR Order Voice Alert</p>
+                                <p class="text-[10px] text-forest-700">Chime + speak table name</p>
+                            </div>
+                            <input type="checkbox" id="set-voice-alert" class="w-5 h-5 accent-forest-700 cursor-pointer">
+                        </div>
+                    </div>
+
                     <div class="pt-3 border-t border-slate-200 space-y-2">
                         <label class="block text-xs font-bold text-forest-800 flex items-center gap-1.5">
-                            <i class="ph ph-cloud-arrow-up text-base"></i> Multi-Device Cloud Sync URL (Optional)
+                            <i class="ph ph-cloud-arrow-up text-base"></i> Multi-Device Cloud Sync URL
                         </label>
-                        <input type="url" id="set-sync-url" placeholder="https://your-project-default-rtdb.firebasedatabase.app" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-forest-700">
-                        <p class="text-[11px] text-slate-500">
-                            Paste your Firebase Realtime Database URL so logging into the same 10-digit mobile number & password on any device mirrors your entire POS database.
-                        </p>
+                        <input type="url" id="set-sync-url" placeholder="https://virasat-pos-sync-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-forest-700">
                     </div>
 
                     <div class="pt-2 flex items-center justify-between gap-3">
@@ -592,13 +609,35 @@
             <button onclick="switchTab('pos')" id="nav-mob-pos" class="nav-btn-mob flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[10px] px-2 py-1">
                 <i class="ph ph-receipt text-xl"></i> POS Bill
             </button>
-            <button onclick="switchTab('reports')" id="nav-mob-reports" class="nav-btn-mob flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[10px] px-2 py-1">
-                <i class="ph ph-file-pdf text-xl"></i> PDF Report
+            <button onclick="switchTab('menu')" id="nav-mob-menu" class="nav-btn-mob flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[10px] px-2 py-1">
+                <i class="ph ph-fork-knife text-xl"></i> Menu
             </button>
             <button onclick="switchTab('settings')" id="nav-mob-settings" class="nav-btn-mob flex flex-col items-center gap-0.5 text-slate-500 font-medium text-[10px] px-2 py-1">
                 <i class="ph ph-gear text-xl"></i> Settings
             </button>
         </nav>
+    </div>
+
+    <!-- ==================== MODAL: OWNER PIN VERIFICATION ==================== -->
+    <div id="pin-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full shadow-2xl overflow-hidden border border-gold-500/40">
+            <div class="bg-forest-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph ph-lock-key text-gold-400 text-lg"></i>
+                    <h3 class="font-bold text-sm">Owner PIN Required</h3>
+                </div>
+                <button onclick="closePinModal()" class="text-forest-200 hover:text-white text-lg"><i class="ph ph-x"></i></button>
+            </div>
+            <form onsubmit="verifyOwnerPin(event)" class="p-5 space-y-3 text-center">
+                <p id="pin-modal-reason" class="text-xs text-slate-600">Enter 4-digit Owner PIN to continue.</p>
+                <input type="password" id="pin-modal-input" maxlength="4" inputmode="numeric" required autofocus placeholder="••••" class="w-36 mx-auto text-center text-2xl font-extrabold tracking-[0.4em] px-3 py-2 rounded-xl border-2 border-slate-300 focus:outline-none focus:border-forest-700">
+                <p id="pin-modal-error" class="hidden text-xs font-bold text-red-600">Incorrect PIN</p>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="closePinModal()" class="py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
+                    <button type="submit" class="py-2 rounded-xl bg-forest-700 hover:bg-forest-800 text-white text-xs font-bold">Unlock</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- ==================== MODAL: PAYMENT ACCEPTANCE ==================== -->
@@ -648,7 +687,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: THERMAL RECEIPT + WHATSAPP ==================== -->
+    <!-- ==================== MODAL: THERMAL RECEIPT + COMPACT QR + WHATSAPP ==================== -->
     <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
             <div class="px-4 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between no-print">
@@ -693,7 +732,15 @@
                         <span>GRAND TOTAL</span><span id="rec-total"></span>
                     </div>
                 </div>
-                <div class="text-center border-t border-dashed border-slate-400 pt-3 text-[10px] text-slate-600">
+
+                <!-- Compact Dynamic UPI QR on Printed Receipt -->
+                <div class="text-center border-t border-dashed border-slate-400 pt-2.5 mt-2">
+                    <p class="text-[9px] font-bold uppercase tracking-wider text-slate-700 mb-1">Scan to Pay</p>
+                    <div id="rec-upi-qr" class="inline-block p-1 bg-white border border-slate-200 rounded"></div>
+                    <p id="rec-upi-id" class="text-[9px] text-slate-600 mt-0.5"></p>
+                </div>
+
+                <div class="text-center border-t border-dashed border-slate-400 pt-2.5 text-[10px] text-slate-600">
                     <p class="font-bold">Thank you for dining at VIRASAT!</p>
                 </div>
             </div>
@@ -827,28 +874,30 @@
         ];
 
         const DEFAULT_MENU = [
-            { id: 'm1', name: 'Paneer Tikka Angara', category: 'Starters', price: 240, veg: true, stock: 40 },
-            { id: 'm2', name: 'Crispy Chilli Baby Corn', category: 'Starters', price: 190, veg: true, stock: 35 },
-            { id: 'm3', name: 'Tandoori Chicken (Half)', category: 'Starters', price: 280, veg: false, stock: 25 },
-            { id: 'm5', name: 'Virasat Shahi Paneer', category: 'Main Course', price: 270, veg: true, stock: 50 },
-            { id: 'm6', name: 'Dal Makhani Heritage', category: 'Main Course', price: 210, veg: true, stock: 60 },
-            { id: 'm8', name: 'Ranchi Handi Chicken', category: 'Main Course', price: 340, veg: false, stock: 30 },
-            { id: 'm10', name: 'Butter Naan', category: 'Breads & Rice', price: 45, veg: true, stock: 120 },
-            { id: 'm13', name: 'Subz Dum Biryani', category: 'Breads & Rice', price: 220, veg: true, stock: 40 },
-            { id: 'm14', name: 'Chicken Dum Biryani', category: 'Breads & Rice', price: 280, veg: false, stock: 45 },
-            { id: 'm15', name: 'Virgin Mint Mojito', category: 'Beverages', price: 110, veg: true, stock: 80 },
-            { id: 'm17', name: 'Hot Gulab Jamun (2 Pcs)', category: 'Desserts', price: 80, veg: true, stock: 60 }
+            { id: 'm1', name: 'Paneer Tikka Angara', category: 'Starters', price: 240, veg: true, stock: 40, available: true },
+            { id: 'm2', name: 'Crispy Chilli Baby Corn', category: 'Starters', price: 190, veg: true, stock: 35, available: true },
+            { id: 'm3', name: 'Tandoori Chicken (Half)', category: 'Starters', price: 280, veg: false, stock: 25, available: true },
+            { id: 'm5', name: 'Virasat Shahi Paneer', category: 'Main Course', price: 270, veg: true, stock: 50, available: true },
+            { id: 'm6', name: 'Dal Makhani Heritage', category: 'Main Course', price: 210, veg: true, stock: 60, available: true },
+            { id: 'm8', name: 'Ranchi Handi Chicken', category: 'Main Course', price: 340, veg: false, stock: 30, available: true },
+            { id: 'm10', name: 'Butter Naan', category: 'Breads & Rice', price: 45, veg: true, stock: 120, available: true },
+            { id: 'm13', name: 'Subz Dum Biryani', category: 'Breads & Rice', price: 220, veg: true, stock: 40, available: true },
+            { id: 'm14', name: 'Chicken Dum Biryani', category: 'Breads & Rice', price: 280, veg: false, stock: 45, available: true },
+            { id: 'm15', name: 'Virgin Mint Mojito', category: 'Beverages', price: 110, veg: true, stock: 80, available: true },
+            { id: 'm17', name: 'Hot Gulab Jamun (2 Pcs)', category: 'Desserts', price: 80, veg: true, stock: 60, available: true }
         ];
 
         const DEFAULT_SETTINGS = {
             name: 'VIRASAT (विरासत)',
             email: '',
-            address: 'Main Road, Ranchi, Jharkhand',
-            phone: '+91 98765 43210',
+            address: 'Opp. Transport Nagar, Sukurhutu, Ranchi',
+            phone: '+91 99315 23204',
             gstin: '',
             upiId: 'virasat.ranchi@okicici',
             gstRate: 5,
-            syncUrl: DEFAULT_CLOUD_SYNC_URL
+            syncUrl: DEFAULT_CLOUD_SYNC_URL,
+            ownerPin: '1234',
+            voiceAlert: true
         };
 
         let currentUser = null;
@@ -867,6 +916,88 @@
         let currentGrandTotal = 0;
         let currentSummaryPeriod = 'day';
         let activeReceiptBill = null;
+
+        // ==================== STAFF PIN & ROLE LOCK ====================
+        let isOwnerUnlocked = true; // Starts as Owner; tap badge to lock into Staff mode
+        let pendingPinCallback = null;
+
+        function updateRoleBadgeUI() {
+            const btn = document.getElementById('role-badge-btn');
+            const icon = document.getElementById('role-badge-icon');
+            const text = document.getElementById('role-badge-text');
+            if (!btn || !icon || !text) return;
+            if (isOwnerUnlocked) {
+                btn.className = 'px-2.5 py-1.5 rounded-xl bg-gold-500/20 border border-gold-400/50 text-gold-300 hover:bg-gold-500/30 text-xs font-bold transition flex items-center gap-1';
+                icon.className = 'ph ph-shield-check text-sm';
+                text.textContent = 'Owner';
+            } else {
+                btn.className = 'px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700 text-xs font-bold transition flex items-center gap-1';
+                icon.className = 'ph ph-lock-key text-sm';
+                text.textContent = 'Staff';
+            }
+        }
+
+        function toggleRoleMode() {
+            if (isOwnerUnlocked) {
+                isOwnerUnlocked = false;
+                updateRoleBadgeUI();
+                showToast('Locked in Staff Mode (limited access)');
+                const currentSettings = !document.getElementById('view-settings').classList.contains('hidden');
+                const currentReports = !document.getElementById('view-reports').classList.contains('hidden');
+                if (currentSettings || currentReports) switchTab('pos');
+            } else {
+                requireOwnerPin('Enter Owner PIN to switch to Owner Mode.', () => {
+                    isOwnerUnlocked = true;
+                    updateRoleBadgeUI();
+                    showToast('Owner Mode unlocked!');
+                });
+            }
+        }
+
+        function requireOwnerPin(reason, callback) {
+            if (isOwnerUnlocked) {
+                callback();
+                return;
+            }
+            pendingPinCallback = callback;
+            document.getElementById('pin-modal-reason').textContent = reason || 'Enter 4-digit Owner PIN to continue.';
+            document.getElementById('pin-modal-input').value = '';
+            document.getElementById('pin-modal-error').classList.add('hidden');
+            document.getElementById('pin-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pin-modal-input').focus(), 100);
+        }
+
+        function closePinModal() {
+            pendingPinCallback = null;
+            document.getElementById('pin-modal').classList.add('hidden');
+        }
+
+        function verifyOwnerPin(e) {
+            e.preventDefault();
+            const entered = (document.getElementById('pin-modal-input').value || '').trim();
+            const correct = String(state.settings.ownerPin || '1234').trim();
+            if (entered === correct) {
+                const cb = pendingPinCallback;
+                closePinModal();
+                if (cb) cb();
+            } else {
+                document.getElementById('pin-modal-error').classList.remove('hidden');
+                document.getElementById('pin-modal-input').value = '';
+            }
+        }
+
+        function handleDiscountInput(inputEl) {
+            if (!isOwnerUnlocked) {
+                inputEl.value = ensureActiveOrder(currentPosTableId).discountPct || 0;
+                requireOwnerPin('Owner PIN required to apply manual discounts.', () => {
+                    isOwnerUnlocked = true;
+                    updateRoleBadgeUI();
+                    showToast('Owner unlocked — you can apply discount now.');
+                });
+                return;
+            }
+            recalculateCart();
+        }
 
         // ==================== STRICT OFFLINE MOBILE AUTHENTICATION ====================
         function isValidMobile(val) {
@@ -924,11 +1055,7 @@
         }
 
         function getUsersRegistry() {
-            try {
-                return JSON.parse(localStorage.getItem(USERS_REGISTRY_KEY) || '{}');
-            } catch {
-                return {};
-            }
+            try { return JSON.parse(localStorage.getItem(USERS_REGISTRY_KEY) || '{}'); } catch { return {}; }
         }
 
         function saveUsersRegistry(reg) {
@@ -946,20 +1073,11 @@
             const email = document.getElementById('signup-email').value.trim();
             const password = document.getElementById('signup-password').value;
 
-            if (!isValidMobile(mobile)) {
-                showAuthError('Username must be a valid 10-digit mobile number only.');
-                return;
-            }
-            if (!password || password.length < 4) {
-                showAuthError('Password must be at least 4 characters.');
-                return;
-            }
+            if (!isValidMobile(mobile)) return showAuthError('Username must be a valid 10-digit mobile number only.');
+            if (!password || password.length < 4) return showAuthError('Password must be at least 4 characters.');
 
             const registry = getUsersRegistry();
-            if (registry[mobile]) {
-                showAuthError('This 10-digit mobile number is already registered. Please Login.');
-                return;
-            }
+            if (registry[mobile]) return showAuthError('This 10-digit mobile number is already registered. Please Login.');
 
             const passHash = await hashString(`${mobile}:${password}`);
             registry[mobile] = { mobile, passHash, email, createdAt: Date.now() };
@@ -989,14 +1107,8 @@
             const mobile = document.getElementById('login-username').value.trim();
             const password = document.getElementById('login-password').value;
 
-            if (!isValidMobile(mobile)) {
-                showAuthError('Please enter a valid 10-digit mobile number.');
-                return;
-            }
-            if (!password) {
-                showAuthError('Incorrect password');
-                return;
-            }
+            if (!isValidMobile(mobile)) return showAuthError('Please enter a valid 10-digit mobile number.');
+            if (!password) return showAuthError('Incorrect password');
 
             const passHash = await hashString(`${mobile}:${password}`);
             const registry = getUsersRegistry();
@@ -1019,15 +1131,8 @@
                 } catch {}
             }
 
-            if (!savedUser) {
-                showAuthError('Mobile number not registered. Please tap "Register First" to create an account.');
-                return;
-            }
-
-            if (savedUser.passHash !== passHash) {
-                showAuthError('Incorrect password');
-                return;
-            }
+            if (!savedUser) return showAuthError('Mobile number not registered. Please tap "Register First" to create an account.');
+            if (savedUser.passHash !== passHash) return showAuthError('Incorrect password');
 
             currentUser = { mobile, passHash };
             localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(currentUser));
@@ -1053,6 +1158,7 @@
             document.getElementById('app-shell').classList.remove('hidden');
             document.getElementById('header-user-label').textContent = `${currentUser.mobile} • ${state.settings.address}`;
             document.getElementById('dash-username-badge').textContent = currentUser.mobile;
+            updateRoleBadgeUI();
             switchTab('dashboard');
         }
 
@@ -1066,6 +1172,7 @@
                     state = {
                         ...state,
                         ...parsed,
+                        menu: (parsed.menu || DEFAULT_MENU).map(m => ({ ...m, available: m.available !== false })),
                         activeOrders: parsed.activeOrders || {},
                         completedBills: Array.isArray(parsed.completedBills) ? parsed.completedBills : [],
                         settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }
@@ -1117,17 +1224,22 @@
                     body: JSON.stringify(state)
                 });
                 if (badge) badge.textContent = 'Cloud Synced';
-                const pubBase = (state.settings.syncUrl || '').trim().replace(/\/+$/, '');
-                if (pubBase) {
-                    fetch(`${pubBase}/public_menu.json`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(state.menu || [])
-                    }).catch(() => {});
-                }
+                pushPublicMenuOnly();
             } catch {
                 if (badge) badge.textContent = 'Offline';
             }
+        }
+
+        function pushPublicMenuOnly() {
+            const pubBase = (state.settings.syncUrl || '').trim().replace(/\/+$/, '');
+            if (!pubBase || !navigator.onLine) return;
+            // Only publish dishes that are marked available (not out of stock)
+            const publicMenu = (state.menu || []).filter(m => m.available !== false && m.stock > 0);
+            fetch(`${pubBase}/public_menu.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(publicMenu)
+            }).catch(() => {});
         }
 
         async function pullFromCloudIfConfigured(silent = false) {
@@ -1142,6 +1254,7 @@
                     state = {
                         ...state,
                         ...remote,
+                        menu: (remote.menu || DEFAULT_MENU).map(m => ({ ...m, available: m.available !== false })),
                         activeOrders: remote.activeOrders || {},
                         completedBills: Array.isArray(remote.completedBills) ? remote.completedBills : [],
                         settings: { ...DEFAULT_SETTINGS, ...(remote.settings || {}) }
@@ -1193,6 +1306,15 @@
 
         // ==================== NAVIGATION & TABS ====================
         function switchTab(tabName) {
+            if ((tabName === 'reports' || tabName === 'settings') && !isOwnerUnlocked) {
+                requireOwnerPin(`Owner PIN required to open ${tabName === 'reports' ? 'Summary & PDF' : 'Settings'}.`, () => {
+                    isOwnerUnlocked = true;
+                    updateRoleBadgeUI();
+                    switchTab(tabName);
+                });
+                return;
+            }
+
             document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
             const target = document.getElementById(`view-${tabName}`);
             if (target) target.classList.remove('hidden');
@@ -1387,15 +1509,17 @@
             });
 
             document.getElementById('pos-menu-grid').innerHTML = filtered.map(item => {
-                const outOfStock = item.stock <= 0;
+                const outOfStock = item.available === false || item.stock <= 0;
                 return `
                     <div onclick="${outOfStock ? '' : `addToCart('${item.id}')`}" class="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between ${
-                        outOfStock ? 'opacity-50 cursor-not-allowed' : 'hover:border-forest-600 cursor-pointer'
+                        outOfStock ? 'opacity-55 cursor-not-allowed bg-slate-50' : 'hover:border-forest-600 cursor-pointer'
                     }">
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
                                 <span class="w-3 h-3 rounded-full ${item.veg ? 'bg-emerald-600' : 'bg-red-600'}"></span>
-                                <span class="text-[10px] text-slate-400">Stock: ${item.stock}</span>
+                                <button type="button" onclick="event.stopPropagation(); toggleItemAvailability('${item.id}')" class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                    outOfStock ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                }">${outOfStock ? 'Sold Out' : `In (${item.stock})`}</button>
                             </div>
                             <h4 class="font-bold text-slate-800 text-xs leading-snug">${item.name}</h4>
                         </div>
@@ -1410,7 +1534,7 @@
 
         function addToCart(menuId) {
             const dish = state.menu.find(m => m.id === menuId);
-            if (!dish || dish.stock <= 0) return;
+            if (!dish || dish.available === false || dish.stock <= 0) return showToast('Dish is marked Out of Stock', 'warning');
             const order = ensureActiveOrder(currentPosTableId);
             const existing = order.items.find(i => i.id === menuId);
             if (existing) {
@@ -1442,10 +1566,12 @@
         }
 
         function clearCurrentCart() {
-            if (state.activeOrders) delete state.activeOrders[currentPosTableId];
-            saveState();
-            renderCart();
-            showToast('Order cleared');
+            requireOwnerPin('Owner PIN required to clear/void an active order.', () => {
+                if (state.activeOrders) delete state.activeOrders[currentPosTableId];
+                saveState();
+                renderCart();
+                showToast('Order cleared');
+            });
         }
 
         function renderCart() {
@@ -1502,7 +1628,7 @@
             showToast('KOT saved & synced!');
         }
 
-        // ==================== 4. PAYMENT, DYNAMIC UPI QR & WHATSAPP RECEIPT ====================
+        // ==================== 4. PAYMENT, COMPACT QR & WHATSAPP RECEIPT ====================
         function openPaymentModal() {
             const order = state.activeOrders?.[currentPosTableId];
             if (!order || !order.items?.length) return showToast('Add items first', 'warning');
@@ -1641,7 +1767,28 @@
             document.getElementById('rec-gst').textContent = formatINR(bill.gstAmt);
             document.getElementById('rec-total').textContent = formatINR(bill.total);
 
-            // Auto-fill customer phone for WhatsApp if present on the bill
+            // Generate compact 84x84 dynamic UPI QR on printed receipt
+            const recQrBox = document.getElementById('rec-upi-qr');
+            const recUpiText = document.getElementById('rec-upi-id');
+            if (recQrBox) {
+                recQrBox.innerHTML = '';
+                const upiId = (state.settings.upiId || 'virasat.ranchi@okicici').trim();
+                const payeeName = encodeURIComponent(state.settings.name || 'VIRASAT');
+                const note = encodeURIComponent(`${bill.invoiceNo} ${bill.tableName}`);
+                const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${payeeName}&am=${Number(bill.total || 0).toFixed(2)}&cu=INR&tn=${note}`;
+                if (recUpiText) recUpiText.textContent = upiId;
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(recQrBox, {
+                        text: upiUri,
+                        width: 84,
+                        height: 84,
+                        colorDark: '#000000',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.L
+                    });
+                }
+            }
+
             const cleanPhone = String(bill.customerPhone || '').replace(/\D/g, '').slice(-10);
             document.getElementById('wa-receipt-phone').value = cleanPhone;
 
@@ -1653,6 +1800,8 @@
             const b = activeReceiptBill;
             const rawPhone = (document.getElementById('wa-receipt-phone').value || '').replace(/\D/g, '');
             const dateStr = new Date(b.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const upiId = (state.settings.upiId || 'virasat.ranchi@okicici').trim();
+            const upiPayLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(state.settings.name || 'VIRASAT')}&am=${Number(b.total || 0).toFixed(2)}&cu=INR&tn=${encodeURIComponent(b.invoiceNo)}`;
 
             const lines = [
                 `*${state.settings.name || 'VIRASAT (विरासत)'}*`,
@@ -1674,6 +1823,9 @@
             lines.push(`GST (${b.gstRate}%): Rs.${Number(b.gstAmt || 0).toFixed(2)}`);
             lines.push(`*GRAND TOTAL: Rs.${Number(b.total || 0).toFixed(2)}* (${b.paymentMode})`);
             lines.push(`--------------------------------`);
+            lines.push(`Pay via UPI: ${upiId}`);
+            lines.push(upiPayLink);
+            lines.push(`--------------------------------`);
             lines.push(`Thank you for dining at VIRASAT!`);
             if (state.settings.phone) lines.push(`Contact: ${state.settings.phone}`);
 
@@ -1687,29 +1839,65 @@
 
         function closeReceiptModal() { document.getElementById('receipt-modal').classList.add('hidden'); }
 
-        // ==================== 5. MENU MANAGEMENT ====================
+        // ==================== 5. MENU MANAGEMENT & INSTANT OUT-OF-STOCK TOGGLE ====================
+        function toggleItemAvailability(menuId) {
+            const dish = state.menu.find(m => m.id === menuId);
+            if (!dish) return;
+            const currentlyAvailable = dish.available !== false && dish.stock > 0;
+            if (currentlyAvailable) {
+                dish.available = false;
+                showToast(`${dish.name} marked Out of Stock (hidden from QR menu)`, 'warning');
+            } else {
+                dish.available = true;
+                if (dish.stock <= 0) dish.stock = 20;
+                showToast(`${dish.name} is back In Stock!`);
+            }
+            saveState();
+            renderMenuManagement();
+            if (!document.getElementById('view-pos').classList.contains('hidden')) renderPosMenu();
+        }
+
         function renderMenuManagement() {
-            document.getElementById('menu-table-body').innerHTML = state.menu.map(item => `
-                <tr class="hover:bg-slate-50">
-                    <td class="py-3 px-4 font-bold text-slate-800">${item.name}</td>
-                    <td class="py-3 px-4 text-xs text-slate-600">${item.category}</td>
-                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${item.veg ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${item.veg ? 'Veg' : 'Non-Veg'}</span></td>
-                    <td class="py-3 px-4 font-bold text-forest-800">${formatINR(item.price)}</td>
-                    <td class="py-3 px-4 font-bold text-xs">${item.stock}</td>
-                    <td class="py-3 px-4 text-right">
-                        <button onclick="deleteDish('${item.id}')" class="text-red-500 hover:text-red-700"><i class="ph ph-trash text-base"></i></button>
-                    </td>
-                </tr>
-            `).join('');
+            const tbody = document.getElementById('menu-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = state.menu.map(item => {
+                const isAvail = item.available !== false && item.stock > 0;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-bold ${isAvail ? 'text-slate-800' : 'text-slate-400 line-through'}">${item.name}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${item.category}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${item.veg ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${item.veg ? 'Veg' : 'Non-Veg'}</span></td>
+                        <td class="py-3 px-4 font-bold text-forest-800">${formatINR(item.price)}</td>
+                        <td class="py-3 px-4">
+                            <button type="button" onclick="toggleItemAvailability('${item.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                                isAvail ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-red-100 text-red-700 hover:bg-red-200'
+                            }">
+                                <span class="w-2 h-2 rounded-full ${isAvail ? 'bg-emerald-600' : 'bg-red-600'}"></span>
+                                ${isAvail ? `In Stock (${item.stock})` : 'Out of Stock'}
+                            </button>
+                        </td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="deleteDish('${item.id}')" class="text-red-500 hover:text-red-700"><i class="ph ph-trash text-base"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function deleteDish(menuId) {
-            state.menu = state.menu.filter(m => m.id !== menuId);
-            saveState();
-            renderMenuManagement();
+            requireOwnerPin('Owner PIN required to delete a dish from the menu.', () => {
+                state.menu = state.menu.filter(m => m.id !== menuId);
+                saveState();
+                renderMenuManagement();
+                showToast('Dish deleted');
+            });
         }
 
-        function openAddDishModal() { document.getElementById('add-dish-modal').classList.remove('hidden'); }
+        function openAddDishModal() {
+            requireOwnerPin('Owner PIN required to add new dishes.', () => {
+                document.getElementById('add-dish-modal').classList.remove('hidden');
+            });
+        }
         function closeAddDishModal() { document.getElementById('add-dish-modal').classList.add('hidden'); }
 
         function saveNewDish(e) {
@@ -1720,13 +1908,14 @@
                 category: document.getElementById('dish-category').value,
                 veg: document.getElementById('dish-veg').value === 'true',
                 price: parseFloat(document.getElementById('dish-price').value) || 0,
-                stock: parseInt(document.getElementById('dish-stock').value, 10) || 0
+                stock: parseInt(document.getElementById('dish-stock').value, 10) || 0,
+                available: true
             });
             saveState();
             closeAddDishModal();
             e.target.reset();
             renderMenuManagement();
-            showToast('Dish added!');
+            showToast('Dish added & synced!');
         }
 
         // ==================== 6. PERIOD SUMMARY, PDF & EMAIL REPORT ====================
@@ -1752,9 +1941,7 @@
             const now = new Date();
             return (state.completedBills || []).filter(b => {
                 const d = new Date(b.timestamp);
-                if (currentSummaryPeriod === 'day') {
-                    return d.toDateString() === now.toDateString();
-                }
+                if (currentSummaryPeriod === 'day') return d.toDateString() === now.toDateString();
                 return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
             });
         }
@@ -1902,11 +2089,14 @@
             document.getElementById('set-gstin').value = state.settings.gstin || '';
             document.getElementById('set-upi').value = state.settings.upiId || '';
             document.getElementById('set-gst-rate').value = state.settings.gstRate ?? 5;
+            document.getElementById('set-owner-pin').value = state.settings.ownerPin || '1234';
+            document.getElementById('set-voice-alert').checked = state.settings.voiceAlert !== false;
             document.getElementById('set-sync-url').value = state.settings.syncUrl || '';
         }
 
         function saveSettings(e) {
             e.preventDefault();
+            const pinVal = (document.getElementById('set-owner-pin').value || '').replace(/\D/g, '').slice(0, 4);
             state.settings = {
                 name: document.getElementById('set-name').value.trim(),
                 email: document.getElementById('set-email').value.trim(),
@@ -1915,6 +2105,8 @@
                 gstin: document.getElementById('set-gstin').value.trim(),
                 upiId: document.getElementById('set-upi').value.trim(),
                 gstRate: parseFloat(document.getElementById('set-gst-rate').value) || 0,
+                ownerPin: pinVal.length === 4 ? pinVal : (state.settings.ownerPin || '1234'),
+                voiceAlert: document.getElementById('set-voice-alert').checked,
                 syncUrl: document.getElementById('set-sync-url').value.trim()
             };
             saveState();
@@ -1949,7 +2141,7 @@
             }
         });
 
-        // ==================== LIVE QR ORDER LISTENER & POPUP ====================
+        // ==================== LIVE QR ORDER LISTENER, SOUND & VOICE ALERT ====================
         let currentIncomingOrder = null;
 
         function mapQrTableToPosId(qrTable) {
@@ -1960,21 +2152,36 @@
             return match ? match.id : 'table-1';
         }
 
-        function playOrderChime() {
+        function playOrderChime(tableLabel = '') {
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.15);
-                gain.gain.setValueAtTime(0.25, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.45);
+                // Dual-tone restaurant bell chime
+                const playTone = (freq, start, dur) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+                    gain.gain.setValueAtTime(0.28, ctx.currentTime + start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + start);
+                    osc.stop(ctx.currentTime + start + dur);
+                };
+                playTone(880, 0, 0.25);
+                playTone(1174.66, 0.22, 0.45);
             } catch {}
+
+            // Spoken announcement if enabled
+            if (state.settings.voiceAlert !== false && 'speechSynthesis' in window && tableLabel) {
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(`New order on ${tableLabel}`);
+                    utter.lang = 'en-IN';
+                    utter.rate = 0.98;
+                    setTimeout(() => window.speechSynthesis.speak(utter), 550);
+                } catch {}
+            }
         }
 
         async function checkIncomingQrOrders() {
@@ -1995,7 +2202,7 @@
         }
 
         function showIncomingOrderPopup(ord) {
-            playOrderChime();
+            playOrderChime(ord.table || 'table');
             document.getElementById('qr-pop-table').textContent = `${ord.table}`;
             document.getElementById('qr-pop-total').textContent = formatINR(ord.total || 0);
             document.getElementById('qr-pop-guest').textContent = ord.customerName || 'Guest';
