@@ -58,12 +58,24 @@
         ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        #rec-upi-qr img, #rec-upi-qr canvas {
+            margin: 0 auto;
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
         @media print {
             body * { visibility: hidden; }
             #printable-receipt, #printable-receipt * { visibility: visible; }
             #printable-receipt {
                 position: fixed; left: 0; top: 0; width: 100%; max-width: 320px;
                 margin: 0 auto; padding: 12px; background: #fff; color: #000;
+            }
+            #rec-upi-qr img, #rec-upi-qr canvas {
+                width: 168px !important;
+                height: 168px !important;
+                image-rendering: pixelated;
+                image-rendering: crisp-edges;
             }
             .no-print { display: none !important; }
         }
@@ -687,7 +699,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: THERMAL RECEIPT + COMPACT QR + WHATSAPP ==================== -->
+    <!-- ==================== MODAL: THERMAL RECEIPT + LARGE CLEAR QR + WHATSAPP ==================== -->
     <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
             <div class="px-4 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between no-print">
@@ -733,11 +745,11 @@
                     </div>
                 </div>
 
-                <!-- Compact Dynamic UPI QR on Printed Receipt -->
-                <div class="text-center border-t border-dashed border-slate-400 pt-2.5 mt-2">
-                    <p class="text-[9px] font-bold uppercase tracking-wider text-slate-700 mb-1">Scan to Pay</p>
-                    <div id="rec-upi-qr" class="inline-block p-1 bg-white border border-slate-200 rounded"></div>
-                    <p id="rec-upi-id" class="text-[9px] text-slate-600 mt-0.5"></p>
+                <!-- Double-Size Crisp Dynamic UPI QR on Printed Receipt -->
+                <div class="text-center border-t border-dashed border-slate-400 pt-3 mt-2">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-800 mb-1.5">Scan to Pay</p>
+                    <div id="rec-upi-qr" class="inline-block p-2 bg-white border border-slate-300 rounded"></div>
+                    <p id="rec-upi-id" class="text-[10px] font-semibold text-slate-700 mt-1"></p>
                 </div>
 
                 <div class="text-center border-t border-dashed border-slate-400 pt-2.5 text-[10px] text-slate-600">
@@ -1628,7 +1640,7 @@
             showToast('KOT saved & synced!');
         }
 
-        // ==================== 4. PAYMENT, COMPACT QR & WHATSAPP RECEIPT ====================
+        // ==================== 4. PAYMENT, LARGE CLEAR QR & WHATSAPP RECEIPT ====================
         function openPaymentModal() {
             const order = state.activeOrders?.[currentPosTableId];
             if (!order || !order.items?.length) return showToast('Add items first', 'warning');
@@ -1767,7 +1779,7 @@
             document.getElementById('rec-gst').textContent = formatINR(bill.gstAmt);
             document.getElementById('rec-total').textContent = formatINR(bill.total);
 
-            // Generate compact 84x84 dynamic UPI QR on printed receipt
+            // Generate double-size 168x168 clear dynamic UPI QR on printed receipt
             const recQrBox = document.getElementById('rec-upi-qr');
             const recUpiText = document.getElementById('rec-upi-id');
             if (recQrBox) {
@@ -1780,11 +1792,11 @@
                 if (typeof QRCode !== 'undefined') {
                     new QRCode(recQrBox, {
                         text: upiUri,
-                        width: 84,
-                        height: 84,
+                        width: 168,
+                        height: 168,
                         colorDark: '#000000',
                         colorLight: '#ffffff',
-                        correctLevel: QRCode.CorrectLevel.L
+                        correctLevel: QRCode.CorrectLevel.M
                     });
                 }
             }
